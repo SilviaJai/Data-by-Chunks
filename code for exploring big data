@@ -1,0 +1,83 @@
+# Data-by-Chunks
+#Dealing with a large scale data base, working on it bit by bit
+#First thing to do, import all of the needed libraries
+
+import pandas as pd
+import numpy as np
+import joblib
+from sklearn.linear_model import SGDRegressor
+from sklearn.preprocessing import StandardScaler
+from pathlib import Path
+
+# Files that would keep track of the process
+# .pkl pickle files are used to save objects such as list, dictionaries or trained models
+#permits keeping the state of an object to be reused later without having to recreate it
+#used in ML to quickly call previous objects or models
+model_file = Path("model.pkl")
+scaler_X_file = Path("scaler_X.pkl")
+scaler_y_file = Path("scaler_y.pkl")
+checkpoint_file = Path("checkpoint.txt")
+
+
+if all(p.exists() for p in [model_file, scaler_X_file, scaler_y_file, checkpoint_file]):
+    print("🔁 picking from last checkpoint...")
+    model = joblib.load(model_file)
+    scaler_X = joblib.load(scaler_X_file)
+    scaler_y = joblib.load(scaler_y_file)
+    start_chunk = int(checkpoint_file.read_text())
+else:
+    print("🆕 restarting...")
+    model = SGDRegressor(max_iter=1000, tol=1e-3)
+    scaler_X = StandardScaler()
+    scaler_y = StandardScaler()
+    start_chunk = 0
+
+# Get the data (iterabel objects)
+amostras_iteravel = pd.read_csv("central_west.csv", chunksize=1000)
+
+for i, chunk in enumerate(amostras_iteravel):
+    if i < start_chunk:
+        continue  # jump to iterabel amostras 
+
+    chunk.dropna(subset=["VENTO_VELOCIDADE HORARIA (m/s)","TEMPERATURA_DO_AR(°C)","PRESSAO_ATMOSFERICA_HORARIA(mB)"], inplace=True)
+    if chunk.empty:
+        continue
+
+    X = chunk[["VENTO_VELOCIDADE HORARIA (m/s)", "TEMPERATURA_DO_AR(°C)"]].values
+    y = chunk[["PRESSAO_ATMOSFERICA_HORARIA(mB)"]].values
+   
+
+    # Fit scalers 
+    scaler_X.partial_fit(X)
+    scaler_y.partial_fit(y)
+
+    X_scaled = scaler_X.transform(X)
+    y_scaled = scaler_y.transform(y).ravel()
+
+    model.partial_fit(X_scaled, y_scaled)
+
+    # save the process every 10 chunks
+    if i % 10 == 0:
+        joblib.dump(model, model_file)
+        joblib.dump(scaler_X, scaler_X_file)
+        joblib.dump(scaler_y, scaler_y_file)
+        checkpoint_file.write_text(str(i))
+        print(f"✅ Checkpoint saved as chunk {i}")
+
+print("🏁 Train is complete.")
+
+
+# Change scale and results
+amostra = np.array([[70, 50]])  # overall=80, idade=25
+
+# scale preview
+amostra_scaled = scaler_X.transform(amostra)
+
+# result preview
+y_pred_scaled = model.predict(amostra_scaled)
+
+# unscale result
+y_pred = scaler_y.inverse_transform(y_pred_scaled.reshape(-1, 1))
+
+# Print final value
+print(f"atmospehere preview: {y_pred[0][0]:.2f} €")
