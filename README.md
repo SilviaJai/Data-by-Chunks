@@ -104,7 +104,7 @@ mini média de cada amostra -407.8827
 mini média de cada amostra -81.1
 resultado -1408.0839189664543
 
-# Linear regression applied to the first chunk
+# SGDRegressor applied to the first chunk
 
 C/
 from sklearn.linear_model import SGDRegressor
@@ -113,11 +113,68 @@ import numpy as np
 model = SGDRegressor()
 amostra_iteravel = pd.read_csv("central_west.csv", chunksize=1000)
 
-#treinar o modelo passo a passo, vamos clacular o value_eur em função do overall
-for amostra in amostra_iteravel:
+#Create a model using two variables:
     X = amostra[["PRECIPITAÇÃO_TOTAL(mm)"]].values
     y = amostra [["PRESSAO_ATMOSFERICA_HORARIA(mB)"]].values
 model.partial_fit(X,y)
+
+A/
+fit_intercept : True
+max_iter    :1000
+learning_rate : invscaling
+validation_fraction : 0.1
+n_iter_no_change : 5
+
+# Linear Regression applied to the first chunk
+
+C/
+modelo = LinearRegression()
+
+modelo.fit(X,y)
+
+print ("intercepto:", modelo.intercept_)
+print ("coeficiente angular:", modelo.coef_[0])
+
+A/
+intercepto: [898.89564522]
+coeficiente angular: [1.08989821]
+
+# First tryout of a previson model based in these variables
+
+C/
+#previsões
+y_pred = modelo.predict(X)
+
+#compara
+resultado = pd.DataFrame({
+    "PRECIPITAÇÃO total": X["PRECIPITAÇÃO_TOTAL(mm)"],
+      "pressão atmosférica": y,
+      "PRESSAO_ATMOSFERICA_HORARIA(mB)": X["PRESSAO_ATMOSFERICA_HORARIA(mB)"]
+      })
+
+
+A/
+IndexError                                Traceback (most recent call last)
+Cell In[20], line 6
+      2 y_pred = modelo.predict(X)
+      4 #compara
+      5 resultado = pd.DataFrame({
+----> 6     "PRECIPITAÇÃO total": X["PRECIPITAÇÃO_TOTAL(mm)"],
+      7       "pressão atmosférica": y,
+      8       "PRESSAO_ATMOSFERICA_HORARIA(mB)": X["PRESSAO_ATMOSFERICA_HORARIA(mB)"]
+      9       })
+
+IndexError: only integers, slices (`:`), ellipsis (`...`), numpy.newaxis (`None`) and integer or boolean arrays are valid indices
+
+*So now I learn that these model may only be used with non-decimal numbers
+# From this previous part of the description:
+-----dtypes: float64(15), int64(6), object(6)
+We had learned that some values are float64(numbers inlcuding decimals) and others int64(numbers that have no decimals). 
+Values float64 can not be used with this model (apparently)
+
+# change the choosen variables or look for another model?
+
+
 
 
 
